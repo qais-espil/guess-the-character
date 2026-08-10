@@ -19,5 +19,6 @@ shown in the terminal (normally `http://localhost:8501`).
 
 - `streamlit_app.py` — complete game logic and interface
 - `character_game_data_arcs.csv` — 300-character game database
-- `assets/oracle_thinking.png` — welcome-screen artwork
-- `assets/oracle_game_clean.png` — clean gameplay/result artwork
+- `.streamlit/config.toml` — enables Streamlit's static-file server
+- `static/oracle_thinking.png` — welcome-screen artwork
+- `static/oracle_game_clean.png` — gameplay/result artwork

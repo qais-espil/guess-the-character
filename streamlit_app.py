@@ -1,9 +1,7 @@
 from __future__ import annotations
 
-import base64
 import csv
 import html
-import time
 from collections import defaultdict
 from pathlib import Path
 
@@ -12,8 +10,8 @@ import streamlit as st
 
 APP_DIR = Path(__file__).resolve().parent
 DATA_FILE = APP_DIR / "character_game_data_arcs.csv"
-THINKING_IMAGE = APP_DIR / "assets" / "oracle_thinking.png"
-AWAKE_IMAGE = APP_DIR / "assets" / "oracle_game_clean.png"
+THINKING_IMAGE_URL = "app/static/oracle_thinking.png"
+AWAKE_IMAGE_URL = "app/static/oracle_game_clean.png"
 
 
 st.set_page_config(
@@ -142,13 +140,6 @@ def choose_best_trait(
     eligible = ordinary if ordinary else choices
     eligible.sort(key=lambda item: (item[2], item[1], -item[3], item[0]))
     return eligible[0][0]
-
-
-@st.cache_data(show_spinner=False)
-def image_data_uri(path_text: str) -> str:
-    path = Path(path_text)
-    encoded = base64.b64encode(path.read_bytes()).decode("ascii")
-    return f"data:image/png;base64,{encoded}"
 
 
 def initialize_state(character_keys) -> None:
@@ -492,9 +483,20 @@ def install_theme(background_uri: str) -> None:
             background: rgba(0, 19, 29, .65);
         }}
         @media (max-width: 520px) {{
+            [data-testid="stAppViewContainer"] {{ background-attachment: scroll; }}
             [data-testid="stMainBlockContainer"] {{ padding-left: 10px; padding-right: 10px; }}
-            .st-key-game_panel {{ width: min(88vw, 370px); padding: 13px 11px !important; border-radius: 13px !important; }}
+            .st-key-game_panel {{
+                width: min(88vw, 370px);
+                padding: 13px 11px !important;
+                border-radius: 13px !important;
+                box-shadow: inset 0 0 14px rgba(0, 190, 255, .1), 0 0 14px rgba(0, 218, 255, .18) !important;
+            }}
             .stButton > button {{ min-height: 46px; }}
+            .stButton > button:hover {{ transform: none; }}
+            .st-key-answer_yes button,
+            .st-key-answer_no button,
+            .st-key-answer_yes button:hover,
+            .st-key-answer_no button:hover {{ filter: none; }}
         }}
         </style>
         """,
@@ -521,11 +523,12 @@ for character_key in character_keys:
     series_counts[split_character_key(character_key)[0]] += 1
 
 initialize_state(character_keys)
-background_path = THINKING_IMAGE if st.session_state.screen == "welcome" else AWAKE_IMAGE
-try:
-    install_theme(image_data_uri(str(background_path)))
-except FileNotFoundError:
-    install_theme("")
+background_url = (
+    THINKING_IMAGE_URL
+    if st.session_state.screen == "welcome"
+    else AWAKE_IMAGE_URL
+)
+install_theme(background_url)
 
 st.markdown('<div class="art-space"></div>', unsafe_allow_html=True)
 
@@ -541,9 +544,13 @@ with st.container(key="game_panel", border=True):
             '<b>Haikyuu!!</b>. I will read your answers and discover who it is.</div>',
             unsafe_allow_html=True,
         )
-        if st.button("BEGIN THE SCAN", key="start_button", use_container_width=True):
-            start_game(character_keys, characters, difficulties)
-            st.rerun()
+        st.button(
+            "BEGIN THE SCAN",
+            key="start_button",
+            use_container_width=True,
+            on_click=start_game,
+            args=(character_keys, characters, difficulties),
+        )
 
     elif screen == "question":
         trait = st.session_state.current_trait
@@ -561,13 +568,21 @@ with st.container(key="game_panel", border=True):
         )
         yes_col, no_col = st.columns(2, gap="medium")
         with yes_col:
-            if st.button("Yes", key="answer_yes", use_container_width=True):
-                submit_answer(True, characters, difficulties)
-                st.rerun()
+            st.button(
+                "Yes",
+                key="answer_yes",
+                use_container_width=True,
+                on_click=submit_answer,
+                args=(True, characters, difficulties),
+            )
         with no_col:
-            if st.button("No", key="answer_no", use_container_width=True):
-                submit_answer(False, characters, difficulties)
-                st.rerun()
+            st.button(
+                "No",
+                key="answer_no",
+                use_container_width=True,
+                on_click=submit_answer,
+                args=(False, characters, difficulties),
+            )
 
     elif screen == "guess":
         remaining = sorted(st.session_state.candidates)
@@ -586,11 +601,13 @@ with st.container(key="game_panel", border=True):
                 f'<div class="series-name">{html.escape(anime)}</div>',
                 unsafe_allow_html=True,
             )
-            # Let the prediction be the focus before showing the next action.
-            time.sleep(1)
-            if st.button("RESTART GAME", key="play_again", use_container_width=True):
-                start_game(character_keys, characters, difficulties)
-                st.rerun()
+            st.button(
+                "RESTART GAME",
+                key="play_again",
+                use_container_width=True,
+                on_click=start_game,
+                args=(character_keys, characters, difficulties),
+            )
         else:
             st.markdown(
                 '<div class="question">The signal is too close to separate.</div>',
@@ -600,9 +617,13 @@ with st.container(key="game_panel", border=True):
                 for key in remaining:
                     anime, character = split_character_key(key)
                     st.write(f"• {character} — {anime}")
-            if st.button("PLAY AGAIN", key="play_again", use_container_width=True):
-                start_game(character_keys, characters, difficulties)
-                st.rerun()
+            st.button(
+                "PLAY AGAIN",
+                key="play_again",
+                use_container_width=True,
+                on_click=start_game,
+                args=(character_keys, characters, difficulties),
+            )
 
     elif screen == "success":
         key = next(iter(st.session_state.candidates))
@@ -618,9 +639,13 @@ with st.container(key="game_panel", border=True):
             f'{st.session_state.question_number} questions</div>',
             unsafe_allow_html=True,
         )
-        if st.button("PLAY AGAIN", key="play_again", use_container_width=True):
-            start_game(character_keys, characters, difficulties)
-            st.rerun()
+        st.button(
+            "PLAY AGAIN",
+            key="play_again",
+            use_container_width=True,
+            on_click=start_game,
+            args=(character_keys, characters, difficulties),
+        )
 
     else:  # no_match
         st.markdown('<div class="eyebrow">Signal lost</div>', unsafe_allow_html=True)
@@ -630,6 +655,10 @@ with st.container(key="game_panel", border=True):
             'be in the current database. Undo the last answer or begin a new scan.</div>',
             unsafe_allow_html=True,
         )
-        if st.button("START A NEW SCAN", key="play_again", use_container_width=True):
-            start_game(character_keys, characters, difficulties)
-            st.rerun()
+        st.button(
+            "START A NEW SCAN",
+            key="play_again",
+            use_container_width=True,
+            on_click=start_game,
+            args=(character_keys, characters, difficulties),
+        )
